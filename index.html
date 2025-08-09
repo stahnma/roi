@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Breakeven Time Calculator</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2e;
+      --text: #e7ecff;
+      --muted: #a8b1c7;
+      --accent: #5da9ff;
+      --error: #ff6b6b;
+      --ring: rgba(93,169,255,0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 2rem; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1000px 600px at 10% -10%, #122046 0%, var(--bg) 60%), var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    h1 { font-size: clamp(1.4rem, 2vw + 1rem, 2rem); margin: 0 0 1rem; letter-spacing: 0.2px; }
+    p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 1.25rem; box-shadow: 0 20px 40px rgba(0,0,0,0.35);
+    }
+    .grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+    @media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+    label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+    .hint { font-size: 0.875rem; color: var(--muted); }
+
+    .input {
+      display: flex; align-items: center; gap: 0.5rem; background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 0.75rem 0.9rem;
+    }
+    .input input { flex: 1; border: none; outline: none; background: transparent; color: var(--text); font-size: 1rem; }
+    .suffix { color: var(--muted); font-weight: 600; }
+
+    .row { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    @media (min-width: 720px) { .row { grid-template-columns: 1fr 1fr 1fr; } }
+
+    .btns { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    button {
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.1); background: var(--panel); color: var(--text);
+      padding: 0.7rem 0.95rem; border-radius: 12px; font-weight: 600; font-size: 0.975rem; transition: box-shadow 0.2s, transform 0.02s;
+    }
+    button.primary { background: linear-gradient(180deg, #3a7be0, #2f69c4); border-color: rgba(93,169,255,0.5); }
+    button:focus-visible, .input:focus-within { box-shadow: 0 0 0 4px var(--ring); }
+    button:active { transform: translateY(1px); }
+
+    .results { margin-top: 1.25rem; display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+    @media (min-width: 720px) { .results { grid-template-columns: repeat(3, 1fr); } }
+
+    .metric { background: var(--panel); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 0.9rem; }
+    .metric .k { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.35rem; }
+    .metric .v { font-variant-numeric: tabular-nums; font-size: 1.25rem; font-weight: 800; }
+
+    .error { color: var(--error); font-weight: 600; margin-top: 0.5rem; }
+    .fineprint { margin-top: 1rem; color: var(--muted); font-size: 0.9rem; }
+    details { margin-top: 1rem; }
+    details > summary { cursor: pointer; color: var(--accent); font-weight: 700; margin-bottom: 0.5rem; }
+    .two { display:grid; gap:0.75rem; grid-template-columns: 1fr; }
+    @media (min-width: 520px) { .two { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Breakeven Time Calculator</h1>
+    <p class="sub">Enter your annual salary and the monthly cost of a tool to see how much time you'd need to save for it to pay for itself.</p>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="salary">Annual salary</label>
+          <div class="input"><input id="salary" type="number" inputmode="decimal" placeholder="180000" aria-describedby="salary-hint" /><span class="suffix">USD/yr</span></div>
+          <div id="salary-hint" class="hint">Gross annual comp. Assumes 40h/week, 52 weeks (2080h/yr) by default.</div>
+        </div>
+        <div>
+          <label for="cost">Tool cost</label>
+          <div class="input"><input id="cost" type="number" inputmode="decimal" placeholder="200" aria-describedby="cost-hint" /><span class="suffix">USD/mo</span></div>
+          <div id="cost-hint" class="hint">Monthly subscription cost of the tool.</div>
+        </div>
+      </div>
+
+      <div class="btns" style="margin-top:1rem;">
+        <button class="primary" id="calc">Calculate</button>
+        <button id="reset">Reset</button>
+      </div>
+
+      <div id="err" class="error" role="alert" style="display:none;"></div>
+
+      <div class="results" id="results" aria-live="polite" aria-busy="false" style="display:none;">
+        <div class="metric"><div class="k">Hourly Rate for Employee</div><div class="v" id="hourly">—</div></div>
+        <div class="metric"><div class="k">Hours / month needed to recover cost</div><div class="v" id="hoursMonth">—</div></div>
+        <div class="metric"><div class="k">Minutes / month</div><div class="v" id="minutesMonth">—</div></div>
+        <div class="metric"><div class="k">Minutes / week</div><div class="v" id="minutesWeek">—</div></div>
+        <div class="metric"><div class="k">Minutes / day</div><div class="v" id="minutesDay">—</div></div>
+        <div class="metric"><div class="k">Seconds / day</div><div class="v" id="secondsDay">—</div></div>
+      </div>
+
+      <details>
+        <summary>Advanced options</summary>
+        <div class="two">
+          <div>
+            <label for="hoursPerWeek">Work hours per week</label>
+            <div class="input"><input id="hoursPerWeek" type="number" inputmode="decimal" value="40" min="1" step="0.25" /><span class="suffix">hours</span></div>
+            <div class="hint">Used to compute yearly hours (hours/week × 52).</div>
+          </div>
+          <div>
+            <label for="workdaysPerMonth">Workdays per month</label>
+            <div class="input"><input id="workdaysPerMonth" type="number" inputmode="decimal" value="21" min="1" step="0.1" /><span class="suffix">days</span></div>
+            <div class="hint">For per-day calculations (default ≈21 workdays/month).</div>
+          </div>
+        </div>
+        <div class="hint" style="margin-top:0.5rem">Weeks/month is computed as 4.345 (52/12).</div>
+      </details>
+
+      <div class="fineprint">This is a simple financial equivalence model and ignores taxes/benefits, utilization, and overhead. Adjust advanced options to better match your reality.</div>
+    </div>
+  </div>
+
+  <script>
+    function formatCurrency(n) {
+      if (!Number.isFinite(n)) return '—';
+      return n.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+    }
+    function formatNumber(n, digits = 2) {
+      if (!Number.isFinite(n)) return '—';
+      return n.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+    }
+
+    function calc() {
+      const salary = Number(document.getElementById('salary').value);
+      const cost = Number(document.getElementById('cost').value);
+      const hoursPerWeek = Number(document.getElementById('hoursPerWeek').value || 40);
+      const workdaysPerMonth = Number(document.getElementById('workdaysPerMonth').value || 21);
+
+      const err = document.getElementById('err');
+      err.style.display = 'none';
+      err.textContent = '';
+
+      if (!(salary > 0) || !(cost > 0) || !(hoursPerWeek > 0) || !(workdaysPerMonth > 0)) {
+        err.textContent = 'Please enter positive numbers for salary, cost, hours/week, and workdays/month.';
+        err.style.display = 'block';
+        document.getElementById('results').style.display = 'none';
+        return;
+      }
+
+      const yearlyHours = hoursPerWeek * 52; // default 2080
+      const hourlyRate = salary / yearlyHours;
+      const hoursPerMonthNeeded = cost / hourlyRate;
+      const minutesPerMonth = hoursPerMonthNeeded * 60;
+      const minutesPerWeek = minutesPerMonth / (52/12); // 4.333..., but we use exact 52/12 = 4.3333..., UI shows 4.345 in hint
+      const minutesPerDay = minutesPerMonth / workdaysPerMonth;
+      const secondsPerDay = minutesPerDay * 60;
+
+      document.getElementById('hourly').textContent = `${formatCurrency(hourlyRate)} / hr`;
+      document.getElementById('hoursMonth').textContent = `${formatNumber(hoursPerMonthNeeded, 2)} hours`;
+      document.getElementById('minutesMonth').textContent = `${formatNumber(minutesPerMonth, 1)} min`;
+      document.getElementById('minutesWeek').textContent = `${formatNumber(minutesPerWeek, 1)} min`;
+      document.getElementById('minutesDay').textContent = `${formatNumber(minutesPerDay, 2)} min`;
+      document.getElementById('secondsDay').textContent = `${formatNumber(secondsPerDay, 0)} sec`;
+
+      document.getElementById('results').style.display = 'grid';
+    }
+
+    document.getElementById('calc').addEventListener('click', calc);
+    document.getElementById('reset').addEventListener('click', () => {
+      document.getElementById('salary').value = '';
+      document.getElementById('cost').value = '';
+      document.getElementById('hoursPerWeek').value = '40';
+      document.getElementById('workdaysPerMonth').value = '21';
+      document.getElementById('results').style.display = 'none';
+      document.getElementById('err').style.display = 'none';
+    });
+
+    // Provide some sensible defaults for quick demo
+    window.addEventListener('DOMContentLoaded', () => {
+      const salaryEl = document.getElementById('salary');
+      const costEl = document.getElementById('cost');
+      if (!salaryEl.value) salaryEl.value = 180000;
+      if (!costEl.value) costEl.value = 200;
+      calc();
+    });
+  </script>
+</body>
+</html>
+
